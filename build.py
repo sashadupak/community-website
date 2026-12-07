@@ -157,6 +157,7 @@ for path in glob.glob(os.path.join(ROOT, "content/posts/*.md")):
     article_text = without_article_images(text)
     posts.append(dict(
         slug=slug, title=meta["title"], date=meta["date"],
+        event_date=meta.get("event_date", ""),
         accent=meta.get("accent", "").lower() in ("true", "да", "yes", "1"),
         size=SIZES.get(meta.get("size", "мини").lower(), "mini"), kind=meta.get("kind", ""),
         featured=meta.get("featured") == "true", note=meta.get("note", ""), author=meta.get("author", ""),

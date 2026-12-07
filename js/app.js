@@ -19,7 +19,7 @@ scheduleMasonry($("feed"));
 // главная
 var feat=PS.filter(function(p){return p.featured})[0]||PS[0],lead=$("lead");lead.classList.toggle("lead-article",feat.size=="large");lead.dataset.post=feat.slug;lead.innerHTML=(feat.cover?'<img class="lead-cover" data-optional-image src="'+attr(assetPath(feat.cover))+'"'+imgDims(feat)+' alt="">':'')+'<h3 class="serif">'+esc(feat.title)+'</h3>'+tg(feat)+'<span class="cta">Читать →</span>';
 $("brief").innerHTML=PS.filter(function(p){return p!==feat}).slice(0,6).map(function(p){return '<li><button data-post="'+attr(p.slug)+'" data-from="home"><span>'+esc(p.title)+'</span></button></li>'}).join("");
-$("ev").innerHTML=PS.filter(function(p){return p.kind=="event"}).slice(0,5).map(function(p){return '<button data-post="'+attr(p.slug)+'" data-from="home"><time>'+dt(p.date)+'</time><span>'+esc(p.title)+'</span><span>→</span></button>'}).join("");
+$("ev").innerHTML=PS.filter(function(p){return p.kind=="event"}).slice(0,5).map(function(p){return '<button data-post="'+attr(p.slug)+'" data-from="home"><time>'+dt(p.event_date||p.date)+'</time><span>'+esc(p.title)+'</span><span>→</span></button>'}).join("");
 // кейсы хакатона
 $("cases").innerHTML=CS.map(function(c){return '<button class="tile case-card" data-case="'+attr(c.slug)+'">'+(c.logo?'<span class="case-logo optional-image-group"><img data-optional-image src="'+attr(assetPath(c.logo))+'" alt="Логотип '+attr(c.company)+'" loading="lazy"></span>':'')+'<h3 class="serif">'+esc(c.title)+'</h3><p>'+esc(c.summary)+'</p>'+c.tags.map(function(t){return '<span class="tag">'+esc(t)+'</span> '}).join("")+'</button>'}).join("");
 // Masonry packs equal-width cards into the shortest column while preserving source order.
