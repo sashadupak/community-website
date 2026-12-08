@@ -34,7 +34,7 @@ function copyMaterialUrl(slug,button){var url=materialUrl(slug),label=button.tex
 function copied(){button.textContent="Скопировано";window.setTimeout(function(){button.textContent=label},1800)}
 function fallback(){var input=document.createElement("textarea");input.value=url;input.setAttribute("readonly","");input.style.position="fixed";input.style.left="-9999px";document.body.appendChild(input);input.select();var ok=false;try{ok=document.execCommand("copy")}catch(ignore){}input.remove();if(ok)copied();else window.prompt("Скопируйте ссылку на материал:",url)}
 if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(url).then(copied,fallback);else fallback()}
-function canonicalMaterialSlug(slug){return slug=="mebel-perm"?"mebel-consultant-01":slug}
+function canonicalMaterialSlug(slug){return slug}
 function openP(slug,from,fromHistory){slug=canonicalMaterialSlug(slug);var p=PS.filter(function(x){return x.slug==slug})[0];if(!p)return;
 if(currentMaterialSlug==slug&&ov.classList.contains("on"))return;
 if(fromHistory!==false){history.pushState({material:slug},"",materialUrl(slug));materialEntry=true}else materialEntry=false;
