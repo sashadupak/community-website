@@ -1,8 +1,8 @@
-/* Equal-width masonry cards: three desktop columns and two compact columns on smaller screens. */
+/* Masonry card sizing: large article cards are consistently 7.5% wider. */
 function masonryConfig(viewportWidth){
-  if(viewportWidth<=767)return {columns:2,gap:12};
-  if(viewportWidth<=900)return {columns:2,gap:16};
-  return {columns:3,gap:viewportWidth<=1024?16:20};
+  if(viewportWidth<=767)return {columns:2,gap:12,articleScale:1.075};
+  if(viewportWidth<=900)return {columns:2,gap:16,articleScale:1.075};
+  return {columns:3,gap:viewportWidth<=1024?16:20,articleScale:1.075};
 }
 function scheduleMasonry(container){
   if(!container||container.dataset.masonryScheduled)return;
@@ -20,24 +20,54 @@ function layoutMasonry(container){
   var config=masonryConfig(viewport),columns=config.columns,gap=config.gap;
   var cards=Array.prototype.slice.call(container.querySelectorAll(":scope > .feed-card"));
   var community=container.querySelector(":scope > .feed-community");
-  var cardWidth=(width-gap*(columns-1))/columns;
-  var bottoms=new Array(columns).fill(0);
+  var baseWidth=(width-gap*(columns-1))/columns;
+  var placed=[];
+  var cardsHeight=0;
   container.style.display="block";
   container.style.position="relative";
+
+  function findFreeTop(x,cardWidth,cardHeight){
+    var top=0;
+    while(true){
+      var collision=null;
+      for(var i=0;i<placed.length;i++){
+        var rect=placed[i];
+        var horizontalOverlap=x<rect.x+rect.width+gap&&x+cardWidth+gap>rect.x;
+        var verticalOverlap=top<rect.y+rect.height+gap&&top+cardHeight+gap>rect.y;
+        if(horizontalOverlap&&verticalOverlap){
+          if(!collision||rect.y+rect.height<collision.y+collision.height)collision=rect;
+        }
+      }
+      if(!collision)return top;
+      top=collision.y+collision.height+gap;
+    }
+  }
+
   cards.forEach(function(card){
+    var cardWidth=Math.min(width,baseWidth*(card.classList.contains("s-large")?config.articleScale:1));
     card.style.setProperty("position","absolute","important");
     card.style.setProperty("width",cardWidth+"px","important");
     card.style.left="0px";
     card.style.top="0px";
     card.style.gridColumn="auto";
-    var column=0;
-    for(var i=1;i<columns;i++)if(bottoms[i]<bottoms[column])column=i;
-    var height=card.getBoundingClientRect().height;
-    card.style.left=(column*(cardWidth+gap))+"px";
-    card.style.top=bottoms[column]+"px";
-    bottoms[column]+=height+gap;
+    var cardHeight=card.getBoundingClientRect().height;
+    var maxLeft=Math.max(0,width-cardWidth);
+    var candidateXs=[0];
+    for(var column=1;column<columns;column++)candidateXs.push(Math.min(column*(baseWidth+gap),maxLeft));
+    candidateXs.push(maxLeft);
+    candidateXs=candidateXs.filter(function(x,index,list){return list.indexOf(x)===index});
+
+    var bestX=candidateXs[0],bestY=findFreeTop(bestX,cardWidth,cardHeight);
+    candidateXs.slice(1).forEach(function(x){
+      var y=findFreeTop(x,cardWidth,cardHeight);
+      if(y<bestY){bestX=x;bestY=y}
+    });
+    card.style.left=bestX+"px";
+    card.style.top=bestY+"px";
+    placed.push({x:bestX,y:bestY,width:cardWidth,height:cardHeight});
+    cardsHeight=Math.max(cardsHeight,bestY+cardHeight);
   });
-  var cardsHeight=cards.length?Math.max.apply(null,bottoms)-gap:0;
+
   if(community){
     community.style.position="absolute";
     community.style.left="0";
