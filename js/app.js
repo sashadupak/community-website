@@ -1,5 +1,6 @@
 (function(){
 var $=function(i){return document.getElementById(i)},PS=window.POSTS,CS=window.CASES,ov=$("ov"),mod=$("mod"),cur="home",sy={},lastF=null;
+var currentMaterialSlug="",materialEntry=false;
 var M=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 function dt(s){var d=new Date(s+"T00:00:00");return d.getDate()+" "+M[d.getMonth()]+" "+d.getFullYear()}
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
@@ -25,18 +26,33 @@ $("ev").innerHTML=PS.filter(function(p){return p.kind=="event"}).slice(0,5).map(
 $("cases").innerHTML=CS.map(function(c){return '<button class="tile case-card" data-case="'+attr(c.slug)+'">'+(c.logo?'<span class="case-logo optional-image-group"><img data-optional-image src="'+attr(assetPath(c.logo))+'" alt="Логотип '+attr(c.company)+'" loading="lazy"></span>':'')+'<h3 class="serif">'+esc(c.title)+'</h3><p>'+esc(c.summary)+'</p>'+c.tags.map(function(t){return '<span class="tag">'+esc(t)+'</span> '}).join("")+'</button>'}).join("");
 // Masonry packs equal-width cards into the shortest column while preserving source order.
 // оверлей
-function show(html){lastF=document.activeElement;mod.innerHTML='<button class="x" aria-label="Закрыть">×</button>'+html;watchOptionalImages(mod);ov.classList.add("on");document.body.style.overflow="hidden";mod.querySelector(".x").focus()}
+function show(html,header){lastF=document.activeElement;mod.innerHTML='<div class="modal-header">'+(header||'<div class="modal-header-left"></div><span class="modal-header-spacer"></span>')+'<button class="x" aria-label="Закрыть">×</button></div>'+html;watchOptionalImages(mod);ov.classList.add("on");document.body.style.overflow="hidden";mod.querySelector(".x").focus()}
 function pic(c,alt,owner){return c?'<img class="cv" data-optional-image src="'+attr(assetPath(c))+'"'+imgDims(owner)+' alt="'+attr(alt||"")+'" loading="lazy">':''}
 function articleBody(p){var box=document.createElement("div");box.innerHTML=p.body||"";if(!p.inline_images)box.querySelectorAll(".article-image").forEach(function(image){image.remove()});return box.innerHTML}
-function openP(slug,from){var p=PS.filter(function(x){return x.slug==slug})[0];if(!p)return;
+function materialUrl(slug){var url=new URL(location.origin+location.pathname);url.searchParams.set("material",slug);url.hash=location.hash;return url.href}
+function copyMaterialUrl(slug,button){var url=materialUrl(slug),label=button.textContent;
+function copied(){button.textContent="Скопировано";window.setTimeout(function(){button.textContent=label},1800)}
+function fallback(){var input=document.createElement("textarea");input.value=url;input.setAttribute("readonly","");input.style.position="fixed";input.style.left="-9999px";document.body.appendChild(input);input.select();var ok=false;try{ok=document.execCommand("copy")}catch(ignore){}input.remove();if(ok)copied();else window.prompt("Скопируйте ссылку на материал:",url)}
+if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(url).then(copied,fallback);else fallback()}
+function canonicalMaterialSlug(slug){return slug=="mebel-perm"?"mebel-consultant-01":slug}
+function openP(slug,from,fromHistory){slug=canonicalMaterialSlug(slug);var p=PS.filter(function(x){return x.slug==slug})[0];if(!p)return;
+if(currentMaterialSlug==slug&&ov.classList.contains("on"))return;
+if(fromHistory!==false){history.pushState({material:slug},"",materialUrl(slug));materialEntry=true}else materialEntry=false;
+currentMaterialSlug=slug;
 var title='<h2 class="serif">'+esc(p.title)+'</h2>',tags=tg(p),heading=p.slug=="hackathon-product-start"?title+tags:tags+title;
-show('<span class="dt">'+dt(p.date)+'</span>'+(from=="home"?'<button class="back" data-back>← Назад</button>':'')+pic(p.cover,p.title,p)+heading+'<div class="body article-body">'+articleBody(p)+'</div>'+(p.author?'<p class="k">Автор: '+esc(p.author)+'</p>':''))}
+var header='<div class="modal-header-left">'+(from=="home"?'<button class="back" data-back>← Назад</button>':'')+'</div><div class="modal-tools"><span class="dt">'+dt(p.date)+'</span><button class="share-btn" type="button" data-share="'+attr(p.slug)+'">Поделиться</button></div>';
+show(pic(p.cover,p.title,p)+heading+'<div class="body article-body">'+articleBody(p)+'</div>'+(p.author?'<p class="k">Автор: '+esc(p.author)+'</p>':''),header)}
 function openC(slug){var c=CS.filter(function(x){return x.slug==slug})[0];if(!c)return;
 var logo=c.logo?'<span class="case-logo optional-image-group"><img data-optional-image src="'+attr(assetPath(c.logo))+'" alt="Логотип '+attr(c.company)+'" loading="lazy"></span>':'';
 var photo=c.cover?'<figure class="case-detail-photo"><img data-optional-image src="'+attr(assetPath(c.cover))+'"'+imgDims(c)+' alt="Фото кейса '+attr(c.company)+'" loading="lazy"><figcaption>Презентация разработанного решения по кейсу компании на хакатоне.</figcaption></figure>':'';
 show(logo+'<h2 class="serif">'+esc(c.title)+'</h2><div class="tags">'+c.tags.map(function(t){return '<span class="tag">'+esc(t)+'</span>'}).join("")+'</div><div class="body">'+c.body+'</div>'+photo)}
-function closeP(){ov.classList.remove("on");document.body.style.overflow="";if(lastF)lastF.focus()}
-document.addEventListener("click",function(e){var c=e.target.closest("[data-post]");if(c)return openP(c.dataset.post,c.dataset.from);
+function closeP(skipAddress){if(!ov.classList.contains("on"))return;
+var url=new URL(location.href);
+if(!skipAddress&&url.searchParams.has("material")){if(materialEntry){materialEntry=false;history.back()}else{url.searchParams.delete("material");history.replaceState(history.state,"",url.href)}}
+materialEntry=false;currentMaterialSlug="";ov.classList.remove("on");document.body.style.overflow="";if(lastF)lastF.focus()}
+function syncMaterial(){var url=new URL(location.href),slug=url.searchParams.get("material");if(slug){var canonical=canonicalMaterialSlug(slug);if(canonical!=slug){url.searchParams.set("material",canonical);history.replaceState(history.state,"",url.href);slug=canonical}openP(slug,location.hash=="#materials"?"materials":"home",false)}else if(ov.classList.contains("on"))closeP(true)}
+document.addEventListener("click",function(e){var share=e.target.closest("[data-share]");if(share){e.preventDefault();e.stopPropagation();copyMaterialUrl(share.dataset.share,share);return}
+var c=e.target.closest("[data-post]");if(c)return openP(c.dataset.post,c.dataset.from);
 c=e.target.closest("[data-case]");if(c)return openC(c.dataset.case);
 if(e.target==ov||e.target.closest(".x")||e.target.closest("[data-back]"))closeP()});
 document.addEventListener("keydown",function(e){if(!ov.classList.contains("on"))return;
@@ -50,8 +66,8 @@ sy[cur]=window.scrollY;cur=pg;
 document.querySelectorAll(".pg").forEach(function(e){e.classList.toggle("on",e.id==pg)});
 document.querySelectorAll("nav a").forEach(function(a){a.classList.toggle("on",a.dataset.p==(pg=="programs"?"home":pg))});
 if(pg=="materials")layoutMasonry($("feed"));
-window.scrollTo(0,pg==="programs"?0:(sy[pg]||0))}
+window.scrollTo(0,pg==="programs"?0:(sy[pg]||0));syncMaterial()}
 activateDeferredImages(document);
 watchOptionalImages(document);
-window.addEventListener("hashchange",route);route();
+window.addEventListener("hashchange",route);window.addEventListener("popstate",syncMaterial);route();
 })();
