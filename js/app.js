@@ -6,6 +6,7 @@ function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").
 function attr(s){return esc(s).replace(/\"/g,"&quot;").replace(/'/g,"&#39;")}
 function assetPath(s){if(!s)return "";s=String(s).trim();if(/^(https?:|data:|\/)/i.test(s)||s.indexOf("../")===0||s.indexOf("content/")===0||s.indexOf("assets/")===0)return s;return "content/"+s}
 function imgDims(x){var w=Number(x&&x.cover_width),h=Number(x&&x.cover_height);return w>0&&h>0?' width="'+w+'" height="'+h+'"':''}
+function activateDeferredImages(root){root.querySelectorAll("img[data-src]").forEach(function(img){img.src=img.getAttribute("data-src");img.removeAttribute("data-src")})}
 function watchOptionalImages(root){root.querySelectorAll("img[data-optional-image]").forEach(function(img){if(img.dataset.optionalBound)return;img.dataset.optionalBound="1";img.addEventListener("error",function(){var f=img.closest("figure");if(f){f.remove();return}var g=img.closest(".optional-gallery");if(g){img.remove();if(!g.querySelector("img"))g.remove();return}var i=img.closest(".logo-item");if(i){var m=i.closest(".mq");i.remove();if(m&&!m.querySelector(".logo-item"))m.remove();return}var x=img.closest(".optional-image-group");if(x)x.remove();else img.remove()},{once:true});if(img.complete&&img.naturalWidth===0)img.dispatchEvent(new Event("error"))})}
 // Последний слот ленты отдан блоку сообщества: исключается самый старый обычный материал.
 var feedPosts=PS.slice(),omit=feedPosts.length-1;
@@ -50,6 +51,7 @@ document.querySelectorAll(".pg").forEach(function(e){e.classList.toggle("on",e.i
 document.querySelectorAll("nav a").forEach(function(a){a.classList.toggle("on",a.dataset.p==(pg=="programs"?"home":pg))});
 if(pg=="materials")layoutMasonry($("feed"));
 window.scrollTo(0,pg==="programs"?0:(sy[pg]||0))}
+activateDeferredImages(document);
 watchOptionalImages(document);
 window.addEventListener("hashchange",route);route();
 })();
