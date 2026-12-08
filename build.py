@@ -162,7 +162,7 @@ for path in glob.glob(os.path.join(ROOT, "content/posts/*.md")):
     inline_images = meta.get("inline_images", "").lower() in ("true", "yes", "да", "1")
     if meta.get("draft", "").lower() in ("true", "yes", "да", "1"):
         continue
-    slug = os.path.basename(path)[:-3]
+    slug = meta.get("slug") or os.path.basename(path)[:-3]
     cover = meta.get("cover", "") if inline_images else (first_article_image(text) or meta.get("cover") or "assets/posts/%s/cover.jpg" % slug)
     if cover and not re.match(r"^(https?:|data:)", cover, re.I):
         if not os.path.isfile(os.path.join(ROOT, cover.lstrip("/"))):
