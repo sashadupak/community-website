@@ -9,7 +9,7 @@ import struct
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SIZES = {"мини": "mini", "mini": "mini", "s": "mini", "средняя": "medium", "medium": "medium", "m": "medium", "большая": "large", "large": "large", "l": "large", "статья": "large", "xl": "xl", "панорамная": "xl"}
-IMAGE_LINE = re.compile(r"^!\[([^\]]*)\]\(([^)]+)\)$")
+IMAGE_LINE = re.compile(r"^!\[([^\]]*)\]\(([^)]+)\)(?:\{scale=(\d{1,3})%\})?$")
 
 
 def inline(text):
@@ -20,11 +20,21 @@ def inline(text):
     return re.sub(r"\[(.+?)\]\((.+?)\)", r'<a href="\2" target="_blank" rel="noopener">\1</a>', text)
 
 
-def article_image(alt, src):
+def article_image(alt, src, scale=None):
     alt_attr = html.escape(alt, quote=True)
     src_attr = html.escape(src.strip(), quote=True)
     caption = '<figcaption>%s</figcaption>' % html.escape(alt) if alt else ""
-    return '<figure class="article-image"><img data-optional-image src="%s" alt="%s" loading="lazy">%s</figure>' % (src_attr, alt_attr, caption)
+    width, height = image_dimensions(src.strip())
+    dimensions = ' width="%d" height="%d"' % (width, height) if width and height else ""
+    image_style = ""
+    if scale:
+        try:
+            percentage = int(scale)
+        except ValueError:
+            percentage = 100
+        if 1 <= percentage < 100:
+            image_style = ' style="--article-image-scale:%d%%;--article-image-max-height:%dpx"' % (percentage, round(560 * percentage / 100))
+    return '<figure class="article-image"%s><img data-optional-image src="%s" alt="%s"%s loading="lazy">%s</figure>' % (image_style, src_attr, alt_attr, dimensions, caption)
 
 
 def first_article_image(text):
@@ -61,7 +71,7 @@ def md(text, qa=False):
             image = IMAGE_LINE.match(line)
             if image:
                 flush()
-                out.append(article_image(image.group(1), image.group(2)))
+                out.append(article_image(image.group(1), image.group(2), image.group(3)))
                 continue
             ordered = re.match(r"^\d+[.)]\s+(.+)$", line)
             if line.startswith("- ") or ordered:
@@ -73,6 +83,9 @@ def md(text, qa=False):
                 li.append(ordered.group(1) if ordered else line[2:])
                 continue
             flush()
+            if re.fullmatch(r"(?:---+|\*\*\*+|___+)", line):
+                out.append('<hr class="article-divider">')
+                continue
             heading = re.match(r"^(#{1,6})\s+(.+)$", line)
             if heading:
                 tag = "h3" if len(heading.group(1)) <= 2 else "h4"
@@ -146,15 +159,16 @@ def image_dimensions(source):
 posts = []
 for path in glob.glob(os.path.join(ROOT, "content/posts/*.md")):
     meta, text = frontmatter(path)
+    inline_images = meta.get("inline_images", "").lower() in ("true", "yes", "да", "1")
     if meta.get("draft", "").lower() in ("true", "yes", "да", "1"):
         continue
     slug = os.path.basename(path)[:-3]
-    cover = first_article_image(text) or meta.get("cover") or "assets/posts/%s/cover.jpg" % slug
+    cover = meta.get("cover", "") if inline_images else (first_article_image(text) or meta.get("cover") or "assets/posts/%s/cover.jpg" % slug)
     if cover and not re.match(r"^(https?:|data:)", cover, re.I):
         if not os.path.isfile(os.path.join(ROOT, cover.lstrip("/"))):
             cover = ""
     cover_width, cover_height = image_dimensions(cover)
-    article_text = without_article_images(text)
+    article_text = text if inline_images else without_article_images(text)
     posts.append(dict(
         slug=slug, title=meta["title"], date=meta["date"],
         event_date=meta.get("event_date", ""),
@@ -162,7 +176,7 @@ for path in glob.glob(os.path.join(ROOT, "content/posts/*.md")):
         size=SIZES.get(meta.get("size", "мини").lower(), "mini"), kind=meta.get("kind", ""),
         featured=meta.get("featured") == "true", note=meta.get("note", ""), author=meta.get("author", ""),
         fmt=meta.get("format", ""), topic=meta.get("topic", ""),
-        cover=cover, cover_width=cover_width, cover_height=cover_height,
+        cover=cover, cover_width=cover_width, cover_height=cover_height, inline_images=inline_images,
         body=md(article_text, qa=meta.get("format", "").lower().startswith("q&a"))))
 posts.sort(key=lambda post: post["date"], reverse=True)
 with open(os.path.join(ROOT, "js/posts.js"), "w", encoding="utf-8") as output:

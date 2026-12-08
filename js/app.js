@@ -27,7 +27,7 @@ $("cases").innerHTML=CS.map(function(c){return '<button class="tile case-card" d
 // оверлей
 function show(html){lastF=document.activeElement;mod.innerHTML='<button class="x" aria-label="Закрыть">×</button>'+html;watchOptionalImages(mod);ov.classList.add("on");document.body.style.overflow="hidden";mod.querySelector(".x").focus()}
 function pic(c,alt,owner){return c?'<img class="cv" data-optional-image src="'+attr(assetPath(c))+'"'+imgDims(owner)+' alt="'+attr(alt||"")+'" loading="lazy">':''}
-function articleBody(p){var box=document.createElement("div");box.innerHTML=p.body||"";box.querySelectorAll(".article-image").forEach(function(image){image.remove()});return box.innerHTML}
+function articleBody(p){var box=document.createElement("div");box.innerHTML=p.body||"";if(!p.inline_images)box.querySelectorAll(".article-image").forEach(function(image){image.remove()});return box.innerHTML}
 function openP(slug,from){var p=PS.filter(function(x){return x.slug==slug})[0];if(!p)return;
 var title='<h2 class="serif">'+esc(p.title)+'</h2>',tags=tg(p),heading=p.slug=="hackathon-product-start"?title+tags:tags+title;
 show('<span class="dt">'+dt(p.date)+'</span>'+(from=="home"?'<button class="back" data-back>← Назад</button>':'')+pic(p.cover,p.title,p)+heading+'<div class="body article-body">'+articleBody(p)+'</div>'+(p.author?'<p class="k">Автор: '+esc(p.author)+'</p>':''))}
