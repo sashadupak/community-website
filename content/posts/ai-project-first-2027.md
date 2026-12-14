@@ -8,7 +8,7 @@ kind: event
 author: Редакция AI Business SPb
 format: Событие
 topic: ИИ-продукты
-cover: assets/posts/ai-project-first-2027/cover.jpg
+cover: assets/posts/ai-project-first-2027/cover.png
 ---
 
 16 декабря в Санкт-Петербурге пройдёт форсайт-сессия AI Business SPb.
