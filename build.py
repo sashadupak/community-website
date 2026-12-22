@@ -9,7 +9,7 @@ import struct
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SIZES = {"мини": "mini", "mini": "mini", "s": "mini", "средняя": "medium", "medium": "medium", "m": "medium", "большая": "large", "large": "large", "l": "large", "статья": "large", "xl": "xl", "панорамная": "xl"}
-IMAGE_LINE = re.compile(r"^!\[([^\]]*)\]\(([^)]+)\)(?:\{scale=(\d{1,3})%\})?$")
+IMAGE_LINE = re.compile(r"^!\[([^\]]*)\]\(([^)]+)\)(?:\{(scale|width)=(\d{1,3})%(?:,max=(\d{1,4})px)?\})?$")
 
 
 def inline(text):
@@ -20,18 +20,35 @@ def inline(text):
     return re.sub(r"\[(.+?)\]\((.+?)\)", r'<a href="\2" target="_blank" rel="noopener">\1</a>', text)
 
 
-def article_image(alt, src, scale=None):
+def article_image(alt, src, scale=None, width=None, max_width=None):
     alt_attr = html.escape(alt, quote=True)
     src_attr = html.escape(src.strip(), quote=True)
     caption = '<figcaption>%s</figcaption>' % html.escape(alt) if alt else ""
-    width, height = image_dimensions(src.strip())
-    dimensions = ' width="%d" height="%d"' % (width, height) if width and height else ""
+    img_width, img_height = image_dimensions(src.strip())
+    dimensions = ' width="%d" height="%d"' % (img_width, img_height) if img_width and img_height else ""
     image_style = ""
-    if scale:
+    if width:
+        try:
+            percentage = int(width)
+        except ValueError:
+            percentage = 100
+        if 1 <= percentage <= 100:
+            max_width_style = ""
+            if max_width:
+                try:
+                    max_width_px = int(max_width)
+                except ValueError:
+                    max_width_px = 0
+                if 1 <= max_width_px <= 2000:
+                    max_width_style = ";--article-image-max-width:%dpx" % max_width_px
+            image_style = ' style="--article-image-width:%d%%;--article-image-max-height:none%s"' % (percentage, max_width_style)
+    elif scale:
         try:
             percentage = int(scale)
         except ValueError:
             percentage = 100
+        if percentage == 100:
+            image_style = ' style="--article-image-scale:100%;--article-image-max-height:none"'
         if 1 <= percentage < 100:
             image_style = ' style="--article-image-scale:%d%%;--article-image-max-height:%dpx"' % (percentage, round(560 * percentage / 100))
     return '<figure class="article-image"%s><img data-optional-image src="%s" alt="%s"%s loading="lazy">%s</figure>' % (image_style, src_attr, alt_attr, dimensions, caption)
@@ -71,7 +88,9 @@ def md(text, qa=False):
             image = IMAGE_LINE.match(line)
             if image:
                 flush()
-                out.append(article_image(image.group(1), image.group(2), image.group(3)))
+                mode, percentage = image.group(3), image.group(4)
+                max_width = image.group(5) if mode == "width" else None
+                out.append(article_image(image.group(1), image.group(2), percentage if mode == "scale" else None, percentage if mode == "width" else None, max_width))
                 continue
             ordered = re.match(r"^\d+[.)]\s+(.+)$", line)
             if line.startswith("- ") or ordered:
